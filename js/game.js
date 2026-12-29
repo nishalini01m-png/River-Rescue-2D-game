@@ -68,6 +68,37 @@
       radius: 56,
       label: "NEEDS WATER",
     },
+    pathObstacles: [
+      {
+        id: "boulder-1",
+        type: "boulder",
+        x: 415,
+        y: 175,
+        radius: 26,
+        label: "BLOCKED",
+        blocked: true,
+      },
+      {
+        id: "log-1",
+        type: "log",
+        x: 505,
+        y: 350,
+        w: 76,
+        h: 22,
+        angle: 0.42,
+        label: "DAM",
+        blocked: true,
+      },
+      {
+        id: "debris-1",
+        type: "boulder",
+        x: 645,
+        y: 430,
+        radius: 24,
+        label: "BLOCKED",
+        blocked: true,
+      },
+    ],
   };
 
   const keys = new Set();
@@ -714,10 +745,99 @@
     drawZoneLabel(destination.label, destination.x, destination.y + destination.h / 2 - 20, "rgba(146, 64, 14, 0.92)");
   }
 
+  function drawPathObstacles() {
+    for (const obs of WORLD_DATA.pathObstacles) {
+      if (!obs.blocked) continue;
+
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+
+      if (obs.type === "boulder") {
+        // Water foam piling up behind the boulder
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.7)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -4, obs.radius + 7, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+
+        // Ground shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+        ctx.beginPath();
+        ctx.ellipse(3, 5, obs.radius, obs.radius * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Main boulder body
+        ctx.fillStyle = "#5c6770";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, obs.radius, obs.radius * 0.82, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rock highlight
+        ctx.fillStyle = "#8d99a3";
+        ctx.beginPath();
+        ctx.ellipse(-obs.radius * 0.25, -obs.radius * 0.2, obs.radius * 0.45, obs.radius * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Warning rim
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, obs.radius, obs.radius * 0.82, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.rotate(obs.angle || 0);
+
+        // Foam piling up against the fallen log
+        ctx.strokeStyle = "rgba(224, 242, 254, 0.7)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-obs.w / 2 + 4, -obs.h / 2 - 5);
+        ctx.lineTo(obs.w / 2 - 4, -obs.h / 2 - 5);
+        ctx.stroke();
+
+        // Log shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+        ctx.beginPath();
+        ctx.roundRect(-obs.w / 2 + 3, -obs.h / 2 + 4, obs.w, obs.h, 8);
+        ctx.fill();
+
+        // Log body
+        ctx.fillStyle = "#7c4a21";
+        ctx.beginPath();
+        ctx.roundRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h, 8);
+        ctx.fill();
+
+        // Bark lines
+        ctx.strokeStyle = "#4d2c12";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-obs.w * 0.32, -3);
+        ctx.lineTo(obs.w * 0.28, -3);
+        ctx.moveTo(-obs.w * 0.2, 4);
+        ctx.lineTo(obs.w * 0.34, 4);
+        ctx.stroke();
+
+        // Warning outline
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h, 8);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      // Clear status badge
+      const labelY = obs.type === "boulder" ? obs.y + obs.radius + 16 : obs.y + 28;
+      drawZoneLabel(obs.label, obs.x, labelY, "rgba(180, 83, 9, 0.9)");
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawSceneLayout();
     drawRiverGoalAndPath();
+    drawPathObstacles();
     drawHazards();
     drawSurvivors();
     drawBoat();
