@@ -84,9 +84,9 @@
       ],
       destination: { x: 820, y: 375, w: 176, h: 150, radius: 56, label: "NEEDS WATER" },
       pathObstacles: [
-        { id: "l2-boulder-1", type: "boulder", x: 415, y: 101, radius: 25, label: "BLOCK 1", blocked: true },
-        { id: "l2-log-1", type: "log", x: 512, y: 272, w: 76, h: 22, angle: -0.38, label: "DAM", blocked: true },
-        { id: "l2-boulder-2", type: "boulder", x: 675, y: 400, radius: 25, label: "BLOCK 2", blocked: true },
+        { id: "l2-boulder-1", type: "boulder", x: 415, y: 101, radius: 25, label: "BLOCK 1", cost: 1, blocked: true },
+        { id: "l2-log-1", type: "log", x: 512, y: 272, w: 76, h: 22, angle: -0.38, label: "DAM", cost: 1, blocked: true },
+        { id: "l2-boulder-2", type: "boulder", x: 675, y: 400, radius: 25, label: "BLOCK 2", cost: 1, blocked: true },
       ],
       switches: [
         { id: "sw-1", x: 568, y: 175, gateX: 568, gateY: 175, label: "GATE 1", active: false, flash: 0 },
@@ -921,15 +921,17 @@
     if (!routeState.isOpen) {
       const closedSwitches = (WORLD_DATA.switches || []).filter((s) => !s.active).length;
       if (selectedObstacleId) {
-        guideText = "Tap again (or Space) to remove obstacle";
+        guideText = remainingResource !== null
+          ? "Tap again (or Space) to clear • Cost: 1 Energy"
+          : "Tap again (or Space) to remove obstacle";
       } else if (WORLD_DATA.levelName.includes("LEVEL 1")) {
         guideText = clearedCount === 0
           ? "Tap BLOCK 1 to select it"
           : "Tap BLOCK 2 to clear the final blockage";
       } else if (closedSwitches > 0 && clearedCount === totalCount) {
-        guideText = "Tap the closed floodgate switches to open them";
+        guideText = "Toggle remaining floodgates ON (Free)";
       } else {
-        guideText = "Clear obstacles & tap switches to open floodgates";
+        guideText = `Clear blocks (1 Energy each) & open gates (Free) • ${closedSwitches} gate(s) closed`;
       }
     }
     drawZoneLabel(guideText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + 54, "rgba(15, 23, 42, 0.8)");
@@ -1222,7 +1224,8 @@
 
       // Clear status badge
       const labelY = obs.type === "boulder" ? obs.y + obs.radius + 16 : obs.y + 28;
-      const badgeText = isSelected ? "TAP TO CLEAR" : obs.label;
+      const costText = remainingResource !== null ? ` (${obs.cost || 1}E)` : "";
+      const badgeText = isSelected ? `TAP TO CLEAR${costText}` : `${obs.label}${costText}`;
       const badgeColor = isSelected ? "rgba(2, 132, 199, 0.94)" : "rgba(180, 83, 9, 0.9)";
       drawZoneLabel(badgeText, obs.x, labelY, badgeColor);
     }
