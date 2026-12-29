@@ -99,6 +99,79 @@
         { id: "sw-2", x: 475, y: 368, gateX: 475, gateY: 368, label: "GATE 2", active: false, flash: 0 },
       ],
     },
+    {
+      levelName: "LEVEL 3 • CANYON BEND",
+      resourceLimit: 3,
+      riverSource: { x: 295, y: 120, radius: 26, label: "START" },
+      riverPath: [
+        { x: 295, y: 120 },
+        { x: 430, y: 120 },
+        { x: 430, y: 390 },
+        { x: 600, y: 390 },
+        { x: 600, y: 165 },
+        { x: 810, y: 215 },
+      ],
+      destination: { x: 820, y: 215, w: 176, h: 150, radius: 56, label: "NEEDS WATER" },
+      pathObstacles: [
+        { id: "l3-boulder-1", type: "boulder", x: 430, y: 215, radius: 24, label: "BLOCK 1", cost: 1, blocked: true },
+        { id: "l3-log-1", type: "log", x: 515, y: 390, w: 74, h: 22, angle: 0.45, label: "DAM", cost: 1, blocked: true },
+        { id: "l3-boulder-2", type: "boulder", x: 600, y: 245, radius: 24, label: "BLOCK 2", cost: 1, blocked: true },
+      ],
+      switches: [
+        { id: "l3-sw-1", x: 430, y: 315, gateX: 430, gateY: 315, label: "GATE 1", active: false, flash: 0 },
+        { id: "l3-sw-2", x: 600, y: 320, gateX: 600, gateY: 320, label: "GATE 2", active: false, flash: 0 },
+      ],
+    },
+    {
+      levelName: "LEVEL 4 • TWIN GATES",
+      resourceLimit: 4,
+      riverSource: { x: 310, y: 420, radius: 26, label: "START" },
+      riverPath: [
+        { x: 310, y: 420 },
+        { x: 395, y: 260 },
+        { x: 525, y: 130 },
+        { x: 645, y: 260 },
+        { x: 590, y: 410 },
+        { x: 810, y: 380 },
+      ],
+      destination: { x: 820, y: 375, w: 176, h: 150, radius: 56, label: "NEEDS WATER" },
+      pathObstacles: [
+        { id: "l4-boulder-1", type: "boulder", x: 352, y: 340, radius: 24, label: "BLOCK 1", cost: 1, blocked: true },
+        { id: "l4-log-1", type: "log", x: 460, y: 195, w: 72, h: 22, angle: -0.5, label: "DAM 1", cost: 1, blocked: true },
+        { id: "l4-boulder-2", type: "boulder", x: 618, y: 335, radius: 24, label: "BLOCK 2", cost: 1, blocked: true },
+        { id: "l4-log-2", type: "log", x: 700, y: 395, w: 72, h: 22, angle: 0.4, label: "DAM 2", cost: 1, blocked: true },
+      ],
+      switches: [
+        { id: "l4-sw-1", x: 525, y: 130, gateX: 525, gateY: 130, label: "GATE 1", active: false, flash: 0 },
+        { id: "l4-sw-2", x: 645, y: 260, gateX: 645, gateY: 260, label: "GATE 2", active: false, flash: 0 },
+      ],
+    },
+    {
+      levelName: "LEVEL 5 • GRAND RESCUE",
+      resourceLimit: 4,
+      riverSource: { x: 300, y: 85, radius: 26, label: "START" },
+      riverPath: [
+        { x: 300, y: 85 },
+        { x: 540, y: 95 },
+        { x: 650, y: 205 },
+        { x: 420, y: 245 },
+        { x: 340, y: 395 },
+        { x: 590, y: 425 },
+        { x: 810, y: 335 },
+      ],
+      destination: { x: 820, y: 330, w: 176, h: 150, radius: 56, label: "NEEDS WATER" },
+      pathObstacles: [
+        { id: "l5-boulder-1", type: "boulder", x: 420, y: 90, radius: 24, label: "BLOCK 1", cost: 1, blocked: true },
+        { id: "l5-log-1", type: "log", x: 535, y: 225, w: 76, h: 22, angle: 0.25, label: "DAM 1", cost: 1, blocked: true },
+        { id: "l5-boulder-2", type: "boulder", x: 380, y: 320, radius: 24, label: "BLOCK 2", cost: 1, blocked: true },
+        { id: "l5-log-2", type: "log", x: 700, y: 380, w: 74, h: 22, angle: -0.42, label: "DAM 2", cost: 1, blocked: true },
+      ],
+      switches: [
+        { id: "l5-sw-1", x: 650, y: 205, gateX: 650, gateY: 205, label: "GATE 1", active: false, flash: 0 },
+        { id: "l5-sw-2", x: 465, y: 410, gateX: 465, gateY: 410, label: "GATE 2", active: false, flash: 0 },
+        { id: "l5-sw-3", x: 590, y: 425, gateX: 590, gateY: 425, label: "GATE 3", active: false, flash: 0 },
+      ],
+    },
   ];
 
   let currentLevelIndex = 0;
