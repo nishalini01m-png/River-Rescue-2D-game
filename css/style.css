@@ -163,6 +163,13 @@ body {
   transform: translateY(0);
 }
 
+.btn-sm {
+  margin-top: 0;
+  padding: 6px 14px;
+  font-size: 0.84rem;
+  align-self: center;
+}
+
 .game-footer {
   display: flex;
   flex-direction: column;

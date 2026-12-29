@@ -22,6 +22,7 @@
   const restartBtn = document.getElementById("restartBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const replayLevelBtn = document.getElementById("replayLevelBtn");
+  const hudRestartBtn = document.getElementById("hudRestartBtn");
 
   const WIDTH = canvas.width;   // 960
   const HEIGHT = canvas.height; // 540
@@ -1447,6 +1448,7 @@
   restartBtn.addEventListener("click", startGame);
   nextLevelBtn.addEventListener("click", loadNextLevel);
   replayLevelBtn.addEventListener("click", startGame);
+  if (hudRestartBtn) hudRestartBtn.addEventListener("click", startGame);
 
   initEnvironment();
   evaluateRiverRoute();
