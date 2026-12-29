@@ -174,9 +174,12 @@
     hitCooldown = 0;
     hazards = [];
     survivors = [];
-    // Clear selection on reset
+    // Clear selection and restore river path obstacles on reset
     selectedObstacleId = null;
     hoveredObstacleId = null;
+    for (const obs of WORLD_DATA.pathObstacles) {
+      obs.blocked = true;
+    }
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
     boat.y = HEIGHT - 105;
     updateHud();
@@ -901,7 +904,7 @@
 
       // Clear status badge
       const labelY = obs.type === "boulder" ? obs.y + obs.radius + 16 : obs.y + 28;
-      const badgeText = isSelected ? "TARGETED" : obs.label;
+      const badgeText = isSelected ? "TAP TO CLEAR" : obs.label;
       const badgeColor = isSelected ? "rgba(2, 132, 199, 0.94)" : "rgba(180, 83, 9, 0.9)";
       drawZoneLabel(badgeText, obs.x, labelY, badgeColor);
     }
@@ -942,9 +945,26 @@
     gameOverOverlay.classList.remove("hidden");
   }
 
+  function removeSelectedObstacle() {
+    if (!selectedObstacleId) return;
+    const obs = WORLD_DATA.pathObstacles.find((o) => o.id === selectedObstacleId && o.blocked);
+    if (!obs) return;
+
+    obs.blocked = false;
+    selectedObstacleId = null;
+    hoveredObstacleId = null;
+    canvas.classList.remove("pointer-active");
+    render();
+  }
+
   window.addEventListener("keydown", (e) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
+    }
+    if (gameState === "playing" && (e.code === "Space" || e.code === "Enter") && selectedObstacleId) {
+      e.preventDefault();
+      removeSelectedObstacle();
+      return;
     }
     keys.add(e.code);
   });
@@ -974,7 +994,15 @@
     if (gameState !== "playing") return;
     const point = getCanvasPoint(e.clientX, e.clientY);
     const hit = findObstacleAtPoint(point.x, point.y);
-    selectedObstacleId = hit ? hit.id : null;
+    if (!hit) {
+      selectedObstacleId = null;
+      return;
+    }
+    if (hit.id === selectedObstacleId) {
+      removeSelectedObstacle();
+    } else {
+      selectedObstacleId = hit.id;
+    }
   });
 
   startBtn.addEventListener("click", startGame);
