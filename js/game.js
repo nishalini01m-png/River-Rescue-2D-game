@@ -44,25 +44,25 @@
   const RIVER_RIGHT = 700;
   const RIVER_WIDTH = RIVER_RIGHT - RIVER_LEFT;
 
-  // Reusable world data for river source, flowing path, and dry destination
+  // Level 1: Guided Starter Stage
   const WORLD_DATA = {
+    levelName: "LEVEL 1 • STARTER",
     riverSource: {
-      x: (RIVER_LEFT + RIVER_RIGHT) / 2,
-      y: 68,
+      x: 340,
+      y: 86,
       radius: 26,
       label: "START",
     },
     riverPath: [
-      { x: 470, y: 68 },
-      { x: 415, y: 175 },
-      { x: 525, y: 295 },
-      { x: 485, y: 405 },
-      { x: 645, y: 430 },
-      { x: 815, y: 390 },
+      { x: 340, y: 86 },
+      { x: 430, y: 195 },
+      { x: 540, y: 295 },
+      { x: 650, y: 345 },
+      { x: 810, y: 345 },
     ],
     destination: {
       x: 820,
-      y: 350,
+      y: 345,
       w: 176,
       h: 150,
       radius: 56,
@@ -72,30 +72,21 @@
       {
         id: "boulder-1",
         type: "boulder",
-        x: 415,
-        y: 175,
-        radius: 26,
-        label: "BLOCKED",
+        x: 430,
+        y: 195,
+        radius: 28,
+        label: "BLOCK 1",
         blocked: true,
       },
       {
         id: "log-1",
         type: "log",
-        x: 505,
-        y: 350,
-        w: 76,
+        x: 595,
+        y: 320,
+        w: 78,
         h: 22,
-        angle: 0.42,
-        label: "DAM",
-        blocked: true,
-      },
-      {
-        id: "debris-1",
-        type: "boulder",
-        x: 645,
-        y: 430,
-        radius: 24,
-        label: "BLOCKED",
+        angle: 0.35,
+        label: "BLOCK 2",
         blocked: true,
       },
     ],
@@ -878,6 +869,21 @@
       ? "rgba(5, 150, 105, 0.92)"
       : "rgba(180, 83, 9, 0.92)";
     drawZoneLabel(statusText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + PLAYABLE.h - 24, statusBg);
+
+    // Guided starter stage header & dynamic instruction
+    drawZoneLabel(WORLD_DATA.levelName, LAND_ZONE.x + LAND_ZONE.w / 2, PLAYABLE.y + PLAYABLE.h - 24, "rgba(15, 23, 42, 0.85)");
+
+    let guideText = "Water reached the dry ecosystem!";
+    if (!routeState.isOpen) {
+      if (selectedObstacleId) {
+        guideText = "Tap again (or Space) to remove obstacle";
+      } else if (clearedCount === 0) {
+        guideText = "Tap BLOCK 1 to select it";
+      } else {
+        guideText = "Tap BLOCK 2 to clear the final blockage";
+      }
+    }
+    drawZoneLabel(guideText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + 54, "rgba(15, 23, 42, 0.8)");
   }
 
   function getPointOnRiverPath(progress) {
