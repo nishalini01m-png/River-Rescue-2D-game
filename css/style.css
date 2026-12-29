@@ -90,6 +90,11 @@ body {
   width: 100%;
   height: auto;
   aspect-ratio: 960 / 540;
+  touch-action: manipulation;
+}
+
+#gameCanvas.pointer-active {
+  cursor: pointer;
 }
 
 .overlay {

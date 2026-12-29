@@ -113,6 +113,8 @@
   let hazardTimer = 0;
   let survivorTimer = 0;
   let hitCooldown = 0;
+  let selectedObstacleId = null;
+  let hoveredObstacleId = null;
 
   const boat = {
     x: (RIVER_LEFT + RIVER_RIGHT) / 2,
@@ -172,6 +174,9 @@
     hitCooldown = 0;
     hazards = [];
     survivors = [];
+    // Clear selection on reset
+    selectedObstacleId = null;
+    hoveredObstacleId = null;
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
     boat.y = HEIGHT - 105;
     updateHud();
@@ -745,9 +750,53 @@
     drawZoneLabel(destination.label, destination.x, destination.y + destination.h / 2 - 20, "rgba(146, 64, 14, 0.92)");
   }
 
+  function getCanvasPoint(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  }
+
+  function findObstacleAtPoint(px, py) {
+    for (let i = WORLD_DATA.pathObstacles.length - 1; i >= 0; i--) {
+      const obs = WORLD_DATA.pathObstacles[i];
+      if (!obs.blocked) continue;
+
+      if (obs.type === "boulder") {
+        const hitR = obs.radius + 10;
+        if (Math.hypot(px - obs.x, py - obs.y) <= hitR) {
+          return obs;
+        }
+      } else {
+        // Transform point into the log's rotated local coordinates
+        const dx = px - obs.x;
+        const dy = py - obs.y;
+        const cos = Math.cos(-(obs.angle || 0));
+        const sin = Math.sin(-(obs.angle || 0));
+        const localX = dx * cos - dy * sin;
+        const localY = dx * sin + dy * cos;
+        if (
+          Math.abs(localX) <= obs.w / 2 + 10 &&
+          Math.abs(localY) <= obs.h / 2 + 12
+        ) {
+          return obs;
+        }
+      }
+    }
+    return null;
+  }
+
   function drawPathObstacles() {
+    const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+
     for (const obs of WORLD_DATA.pathObstacles) {
       if (!obs.blocked) continue;
+
+      const isSelected = obs.id === selectedObstacleId;
+      const isHovered = obs.id === hoveredObstacleId;
 
       ctx.save();
       ctx.translate(obs.x, obs.y);
@@ -778,12 +827,23 @@
         ctx.ellipse(-obs.radius * 0.25, -obs.radius * 0.2, obs.radius * 0.45, obs.radius * 0.3, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Warning rim
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 2;
+        // Warning / hover / selected rim
+        ctx.strokeStyle = isSelected ? "#38bdf8" : isHovered ? "#fde047" : "#f59e0b";
+        ctx.lineWidth = isSelected ? 3.5 : 2;
         ctx.beginPath();
         ctx.ellipse(0, 0, obs.radius, obs.radius * 0.82, 0, 0, Math.PI * 2);
         ctx.stroke();
+
+        // Target ring for selected obstacle
+        if (isSelected) {
+          ctx.strokeStyle = `rgba(125, 211, 252, ${0.65 + pulse * 0.35})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.arc(0, 0, obs.radius + 9 + pulse * 4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       } else {
         ctx.rotate(obs.angle || 0);
 
@@ -817,19 +877,33 @@
         ctx.lineTo(obs.w * 0.34, 4);
         ctx.stroke();
 
-        // Warning outline
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 2;
+        // Warning / hover / selected outline
+        ctx.strokeStyle = isSelected ? "#38bdf8" : isHovered ? "#fde047" : "#f59e0b";
+        ctx.lineWidth = isSelected ? 3.5 : 2;
         ctx.beginPath();
         ctx.roundRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h, 8);
         ctx.stroke();
+
+        // Target outline for selected log
+        if (isSelected) {
+          const pad = 6 + pulse * 3;
+          ctx.strokeStyle = `rgba(125, 211, 252, ${0.65 + pulse * 0.35})`;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.roundRect(-obs.w / 2 - pad, -obs.h / 2 - pad, obs.w + pad * 2, obs.h + pad * 2, 11);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
       }
 
       ctx.restore();
 
       // Clear status badge
       const labelY = obs.type === "boulder" ? obs.y + obs.radius + 16 : obs.y + 28;
-      drawZoneLabel(obs.label, obs.x, labelY, "rgba(180, 83, 9, 0.9)");
+      const badgeText = isSelected ? "TARGETED" : obs.label;
+      const badgeColor = isSelected ? "rgba(2, 132, 199, 0.94)" : "rgba(180, 83, 9, 0.9)";
+      drawZoneLabel(badgeText, obs.x, labelY, badgeColor);
     }
   }
 
@@ -877,6 +951,30 @@
 
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (gameState !== "playing") {
+      hoveredObstacleId = null;
+      canvas.classList.remove("pointer-active");
+      return;
+    }
+    const point = getCanvasPoint(e.clientX, e.clientY);
+    const hit = findObstacleAtPoint(point.x, point.y);
+    hoveredObstacleId = hit ? hit.id : null;
+    canvas.classList.toggle("pointer-active", Boolean(hit));
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    hoveredObstacleId = null;
+    canvas.classList.remove("pointer-active");
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (gameState !== "playing") return;
+    const point = getCanvasPoint(e.clientX, e.clientY);
+    const hit = findObstacleAtPoint(point.x, point.y);
+    selectedObstacleId = hit ? hit.id : null;
   });
 
   startBtn.addEventListener("click", startGame);
