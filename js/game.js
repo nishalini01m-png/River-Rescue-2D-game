@@ -3,9 +3,12 @@
   const ctx = canvas.getContext("2d");
 
   const scoreEl = document.getElementById("score");
+  const levelEl = document.getElementById("level");
+  const timerEl = document.getElementById("timer");
+  const energyEl = document.getElementById("energy");
+  const energyHudItem = document.getElementById("energyHudItem");
   const rescuedEl = document.getElementById("rescued");
   const livesEl = document.getElementById("lives");
-  const energyEl = document.getElementById("energy");
   const finalScoreEl = document.getElementById("finalScore");
   const finalRescuedEl = document.getElementById("finalRescued");
   const startOverlay = document.getElementById("startOverlay");
@@ -115,6 +118,7 @@
   let waterProgress = 0; // animated progress in riverPath segment units (0 .. riverPath.length - 1)
   let levelCompleted = false;
   let remainingResource = null;
+  let elapsedTime = 0;
   let warningText = "";
   let warningTimer = 0;
   let routeState = {
@@ -260,6 +264,7 @@
     waterProgress = 0;
     levelCompleted = false;
     remainingResource = WORLD_DATA.resourceLimit;
+    elapsedTime = 0;
     warningText = "";
     warningTimer = 0;
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
@@ -267,11 +272,26 @@
     updateHud();
   }
 
+  function formatTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
   function updateHud() {
-    scoreEl.textContent = Math.floor(score);
-    rescuedEl.textContent = rescued;
-    livesEl.textContent = lives;
-    energyEl.textContent = remainingResource === null ? "∞" : remainingResource;
+    if (levelEl) levelEl.textContent = currentLevelIndex + 1;
+    if (timerEl) timerEl.textContent = formatTime(elapsedTime);
+    if (scoreEl) scoreEl.textContent = Math.floor(score);
+    if (rescuedEl) rescuedEl.textContent = rescued;
+    if (livesEl) livesEl.textContent = lives;
+    if (energyHudItem && energyEl) {
+      if (remainingResource === null) {
+        energyHudItem.style.display = "none";
+      } else {
+        energyHudItem.style.display = "flex";
+        energyEl.textContent = remainingResource;
+      }
+    }
   }
 
   function spawnHazard() {
@@ -362,6 +382,7 @@
     }
 
     riverSpeed = Math.min(340, 160 + rescued * 8 + score * 0.015);
+    elapsedTime += dt;
     score += dt * 10;
 
     for (const sw of WORLD_DATA.switches || []) {
@@ -1403,6 +1424,7 @@
 
   initEnvironment();
   evaluateRiverRoute();
+  updateHud();
   render();
   requestAnimationFrame(loop);
 })();
