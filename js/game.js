@@ -86,8 +86,8 @@
         { id: "l2-boulder-2", type: "boulder", x: 675, y: 400, radius: 25, label: "BLOCK 2", blocked: true },
       ],
       switches: [
-        { id: "sw-1", x: 568, y: 175, gateX: 568, gateY: 175, label: "GATE 1", active: false },
-        { id: "sw-2", x: 475, y: 368, gateX: 475, gateY: 368, label: "GATE 2", active: false },
+        { id: "sw-1", x: 568, y: 175, gateX: 568, gateY: 175, label: "GATE 1", active: false, flash: 0 },
+        { id: "sw-2", x: 475, y: 368, gateX: 475, gateY: 368, label: "GATE 2", active: false, flash: 0 },
       ],
     },
   ];
@@ -248,6 +248,7 @@
     }
     for (const sw of WORLD_DATA.switches || []) {
       sw.active = false;
+      sw.flash = 0;
     }
     evaluateRiverRoute();
     waterProgress = 0;
@@ -352,6 +353,12 @@
 
     riverSpeed = Math.min(340, 160 + rescued * 8 + score * 0.015);
     score += dt * 10;
+
+    for (const sw of WORLD_DATA.switches || []) {
+      if (sw.flash > 0) {
+        sw.flash = Math.max(0, sw.flash - dt * 2.2);
+      }
+    }
 
     if (hitCooldown > 0) {
       hitCooldown = Math.max(0, hitCooldown - dt);
@@ -924,8 +931,34 @@
 
   function drawSwitches() {
     for (const sw of WORLD_DATA.switches || []) {
+      // Visual connection line between switch and its controlled gate
+      if (sw.x !== sw.gateX || sw.y !== sw.gateY) {
+        ctx.save();
+        ctx.strokeStyle = sw.active ? "rgba(52, 211, 153, 0.75)" : "rgba(248, 113, 113, 0.65)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(sw.x, sw.y);
+        ctx.lineTo(sw.gateX, sw.gateY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(sw.x, sw.y);
+
+      // Activation pulse ring feedback when toggled
+      if (sw.flash > 0) {
+        const radius = 18 + (1 - sw.flash) * 26;
+        ctx.strokeStyle = sw.active
+          ? `rgba(110, 231, 183, ${sw.flash})`
+          : `rgba(252, 165, 165, ${sw.flash})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Gate base circle
       ctx.fillStyle = sw.active ? "#059669" : "#b91c1c";
@@ -939,7 +972,7 @@
       ctx.arc(0, 0, 18, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Simple gate bar icon (vertical = open, horizontal = closed)
+      // Simple gate bar icon (vertical = ON/OPEN, horizontal = OFF/CLOSED)
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -954,7 +987,7 @@
 
       ctx.restore();
       drawZoneLabel(
-        sw.active ? `${sw.label}: OPEN` : `${sw.label}: CLOSED`,
+        sw.active ? `${sw.label}: ON` : `${sw.label}: OFF`,
         sw.x,
         sw.y + 30,
         sw.active ? "rgba(5, 150, 105, 0.9)" : "rgba(153, 27, 27, 0.92)"
@@ -1310,6 +1343,7 @@
     const sw = findSwitchAtPoint(point.x, point.y);
     if (sw) {
       sw.active = !sw.active;
+      sw.flash = 1;
       selectedObstacleId = null;
       evaluateRiverRoute();
       render();
