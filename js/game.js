@@ -115,6 +115,7 @@
   let hitCooldown = 0;
   let selectedObstacleId = null;
   let hoveredObstacleId = null;
+  let waterProgress = 0; // animated progress in riverPath segment units (0 .. riverPath.length - 1)
   let routeState = {
     isOpen: false,
     blockedBy: [],
@@ -242,6 +243,7 @@
       obs.blocked = true;
     }
     evaluateRiverRoute();
+    waterProgress = 0;
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
     boat.y = HEIGHT - 105;
     updateHud();
@@ -324,6 +326,16 @@
     }
 
     if (gameState !== "playing") return;
+
+    // Smoothly advance animated water along the open river route
+    const maxWaterReach = routeState.isOpen
+      ? WORLD_DATA.riverPath.length - 1
+      : routeState.reachedIndex;
+    if (waterProgress < maxWaterReach) {
+      waterProgress = Math.min(maxWaterReach, waterProgress + dt * 0.9);
+    } else if (waterProgress > maxWaterReach) {
+      waterProgress = maxWaterReach;
+    }
 
     riverSpeed = Math.min(340, 160 + rescued * 8 + score * 0.015);
     score += dt * 10;
@@ -868,6 +880,63 @@
     drawZoneLabel(statusText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + PLAYABLE.h - 24, statusBg);
   }
 
+  function getPointOnRiverPath(progress) {
+    const path = WORLD_DATA.riverPath;
+    const maxIdx = path.length - 1;
+    const clamped = Math.max(0, Math.min(maxIdx, progress));
+    const segIdx = Math.min(maxIdx - 1, Math.floor(clamped));
+    const t = clamped - segIdx;
+    const p1 = path[segIdx];
+    const p2 = path[segIdx + 1];
+    return {
+      x: p1.x + (p2.x - p1.x) * t,
+      y: p1.y + (p2.y - p1.y) * t,
+    };
+  }
+
+  function drawWaterFlowAnimation() {
+    if (waterProgress <= 0) return;
+
+    const now = performance.now() * 0.001;
+    ctx.save();
+
+    // Flowing water droplets spaced evenly along the reached route
+    const dropletSpacing = 0.28;
+    const travelOffset = (now * 0.45) % dropletSpacing;
+    for (let p = travelOffset; p <= waterProgress; p += dropletSpacing) {
+      const pt = getPointOnRiverPath(p);
+      ctx.fillStyle = "rgba(224, 242, 254, 0.85)";
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Leading water front / wave head
+    const head = getPointOnRiverPath(waterProgress);
+    const pulse = (Math.sin(now * 6) + 1) * 0.5;
+    const isBlockedAtFront = !routeState.isOpen && Math.abs(waterProgress - routeState.reachedIndex) < 0.05;
+
+    ctx.fillStyle = isBlockedAtFront
+      ? "rgba(251, 191, 36, 0.28)"
+      : "rgba(56, 189, 248, 0.35)";
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 16 + pulse * 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(head.x, head.y, 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function getCanvasPoint(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
@@ -1029,6 +1098,7 @@
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawSceneLayout();
     drawRiverGoalAndPath();
+    drawWaterFlowAnimation();
     drawPathObstacles();
     drawHazards();
     drawSurvivors();
@@ -1108,6 +1178,16 @@
 
   canvas.addEventListener("pointerdown", (e) => {
     if (gameState !== "playing") return;
+
+    // Smoothly advance animated water along the open river route
+    const maxWaterReach = routeState.isOpen
+      ? WORLD_DATA.riverPath.length - 1
+      : routeState.reachedIndex;
+    if (waterProgress < maxWaterReach) {
+      waterProgress = Math.min(maxWaterReach, waterProgress + dt * 0.9);
+    } else if (waterProgress > maxWaterReach) {
+      waterProgress = maxWaterReach;
+    }
     const point = getCanvasPoint(e.clientX, e.clientY);
     const hit = findObstacleAtPoint(point.x, point.y);
     if (!hit) {
