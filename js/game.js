@@ -5,6 +5,7 @@
   const scoreEl = document.getElementById("score");
   const rescuedEl = document.getElementById("rescued");
   const livesEl = document.getElementById("lives");
+  const energyEl = document.getElementById("energy");
   const finalScoreEl = document.getElementById("finalScore");
   const finalRescuedEl = document.getElementById("finalRescued");
   const startOverlay = document.getElementById("startOverlay");
@@ -53,6 +54,7 @@
   const LEVELS = [
     {
       levelName: "LEVEL 1 • STARTER",
+      resourceLimit: null, // unlimited on starter stage
       riverSource: { x: 340, y: 86, radius: 26, label: "START" },
       riverPath: [
         { x: 340, y: 86 },
@@ -70,6 +72,7 @@
     },
     {
       levelName: "LEVEL 2 • FLOODGATES",
+      resourceLimit: 3, // strict energy limit: 1 energy per obstacle
       riverSource: { x: 310, y: 82, radius: 26, label: "START" },
       riverPath: [
         { x: 310, y: 82 },
@@ -111,6 +114,9 @@
   let hoveredObstacleId = null;
   let waterProgress = 0; // animated progress in riverPath segment units (0 .. riverPath.length - 1)
   let levelCompleted = false;
+  let remainingResource = null;
+  let warningText = "";
+  let warningTimer = 0;
   let routeState = {
     isOpen: false,
     blockedBy: [],
@@ -253,6 +259,9 @@
     evaluateRiverRoute();
     waterProgress = 0;
     levelCompleted = false;
+    remainingResource = WORLD_DATA.resourceLimit;
+    warningText = "";
+    warningTimer = 0;
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
     boat.y = HEIGHT - 105;
     updateHud();
@@ -262,6 +271,7 @@
     scoreEl.textContent = Math.floor(score);
     rescuedEl.textContent = rescued;
     livesEl.textContent = lives;
+    energyEl.textContent = remainingResource === null ? "∞" : remainingResource;
   }
 
   function spawnHazard() {
@@ -358,6 +368,11 @@
       if (sw.flash > 0) {
         sw.flash = Math.max(0, sw.flash - dt * 2.2);
       }
+    }
+
+    if (warningTimer > 0) {
+      warningTimer = Math.max(0, warningTimer - dt);
+      if (warningTimer === 0) warningText = "";
     }
 
     if (hitCooldown > 0) {
@@ -918,6 +933,10 @@
       }
     }
     drawZoneLabel(guideText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + 54, "rgba(15, 23, 42, 0.8)");
+
+    if (warningTimer > 0 && warningText) {
+      drawZoneLabel(warningText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + 84, "rgba(185, 28, 28, 0.94)");
+    }
   }
 
   function findSwitchAtPoint(px, py) {
@@ -1274,6 +1293,19 @@
     if (!selectedObstacleId) return;
     const obs = WORLD_DATA.pathObstacles.find((o) => o.id === selectedObstacleId && o.blocked);
     if (!obs) return;
+
+    const cost = obs.cost || 1;
+    if (remainingResource !== null && remainingResource < cost) {
+      warningText = `NOT ENOUGH ENERGY (NEED ${cost})`;
+      warningTimer = 2.0;
+      render();
+      return;
+    }
+
+    if (remainingResource !== null) {
+      remainingResource -= cost;
+      updateHud();
+    }
 
     obs.blocked = false;
     selectedObstacleId = null;
