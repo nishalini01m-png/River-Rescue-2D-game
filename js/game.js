@@ -369,6 +369,8 @@
 
     if (gameState !== "playing") return;
 
+    elapsedTime += dt;
+
     // Smoothly advance animated water along the open river route
     const targetEnd = WORLD_DATA.riverPath.length - 1;
     const maxWaterReach = routeState.isOpen ? targetEnd : routeState.reachedIndex;
@@ -378,15 +380,12 @@
       waterProgress = maxWaterReach;
     }
 
-    // Complete Level 1 only when the route is open AND water reaches the dry ecosystem
+    // Complete level only when the route is open AND water reaches the dry ecosystem
     if (!levelCompleted && routeState.isOpen && waterProgress >= targetEnd) {
+      score += 250;
       completeLevel();
       return;
     }
-
-    riverSpeed = Math.min(340, 160 + rescued * 8 + score * 0.015);
-    elapsedTime += dt;
-    score += dt * 10;
 
     for (const sw of WORLD_DATA.switches || []) {
       if (sw.flash > 0) {
@@ -397,92 +396,6 @@
     if (warningTimer > 0) {
       warningTimer = Math.max(0, warningTimer - dt);
       if (warningTimer === 0) warningText = "";
-    }
-
-    if (hitCooldown > 0) {
-      hitCooldown = Math.max(0, hitCooldown - dt);
-    }
-
-    let dx = 0;
-    let dy = 0;
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
-    if (keys.has("ArrowRight") || keys.has("KeyD")) dx += 1;
-    if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
-    if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
-
-    if (dx !== 0 && dy !== 0) {
-      const inv = 1 / Math.SQRT2;
-      dx *= inv;
-      dy *= inv;
-    }
-
-    boat.x += dx * boat.speed * dt;
-    boat.y += dy * boat.speed * dt;
-
-    const minX = RIVER_LEFT + boat.width / 2 + 10;
-    const maxX = RIVER_RIGHT - boat.width / 2 - 10;
-    const minY = PLAYABLE.y + boat.height / 2 + 12;
-    const maxY = PLAYABLE.y + PLAYABLE.h - boat.height / 2 - 12;
-
-    boat.x = Math.max(minX, Math.min(maxX, boat.x));
-    boat.y = Math.max(minY, Math.min(maxY, boat.y));
-
-    hazardTimer -= dt;
-    if (hazardTimer <= 0) {
-      spawnHazard();
-      hazardTimer = Math.max(0.65, 1.55 - rescued * 0.04) + Math.random() * 0.45;
-    }
-
-    survivorTimer -= dt;
-    if (survivorTimer <= 0) {
-      spawnSurvivor();
-      survivorTimer = 2.0 + Math.random() * 1.3;
-    }
-
-    const boatBox = {
-      x: boat.x,
-      y: boat.y,
-      w: boat.width - 8,
-      h: boat.height - 10,
-    };
-
-    for (let i = hazards.length - 1; i >= 0; i--) {
-      const h = hazards[i];
-      h.y += riverSpeed * dt;
-
-      if (h.y > HEIGHT + 60) {
-        hazards.splice(i, 1);
-        continue;
-      }
-
-      if (hitCooldown <= 0 && rectsOverlap(boatBox, h)) {
-        lives -= 1;
-        hitCooldown = 1.4;
-        hazards.splice(i, 1);
-        if (lives <= 0) {
-          endGame();
-          return;
-        }
-      }
-    }
-
-    for (let i = survivors.length - 1; i >= 0; i--) {
-      const s = survivors[i];
-      s.y += riverSpeed * 0.72 * dt;
-      s.bobPhase += dt * 4.5;
-
-      if (s.y > HEIGHT + 50) {
-        survivors.splice(i, 1);
-        continue;
-      }
-
-      const distX = boat.x - s.x;
-      const distY = boat.y - s.y;
-      if (Math.hypot(distX, distY) < s.r + 28) {
-        rescued += 1;
-        score += 100;
-        survivors.splice(i, 1);
-      }
     }
 
     updateHud();
@@ -1262,9 +1175,6 @@
     drawWaterFlowAnimation();
     drawSwitches();
     drawPathObstacles();
-    drawHazards();
-    drawSurvivors();
-    drawBoat();
   }
 
   function loop(timestamp) {
@@ -1358,10 +1268,12 @@
     }
 
     obs.blocked = false;
+    score += 100;
     selectedObstacleId = null;
     hoveredObstacleId = null;
     canvas.classList.remove("pointer-active");
     evaluateRiverRoute();
+    updateHud();
     render();
     checkOutOfResources();
   }
@@ -1427,8 +1339,10 @@
     if (sw) {
       sw.active = !sw.active;
       sw.flash = 1;
+      if (sw.active) score += 50;
       selectedObstacleId = null;
       evaluateRiverRoute();
+      updateHud();
       render();
       return;
     }
