@@ -9,8 +9,10 @@
   const finalRescuedEl = document.getElementById("finalRescued");
   const startOverlay = document.getElementById("startOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const replayLevelBtn = document.getElementById("replayLevelBtn");
 
   const WIDTH = canvas.width;   // 960
   const HEIGHT = canvas.height; // 540
@@ -107,6 +109,7 @@
   let selectedObstacleId = null;
   let hoveredObstacleId = null;
   let waterProgress = 0; // animated progress in riverPath segment units (0 .. riverPath.length - 1)
+  let levelCompleted = false;
   let routeState = {
     isOpen: false,
     blockedBy: [],
@@ -235,6 +238,7 @@
     }
     evaluateRiverRoute();
     waterProgress = 0;
+    levelCompleted = false;
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
     boat.y = HEIGHT - 105;
     updateHud();
@@ -319,13 +323,18 @@
     if (gameState !== "playing") return;
 
     // Smoothly advance animated water along the open river route
-    const maxWaterReach = routeState.isOpen
-      ? WORLD_DATA.riverPath.length - 1
-      : routeState.reachedIndex;
+    const targetEnd = WORLD_DATA.riverPath.length - 1;
+    const maxWaterReach = routeState.isOpen ? targetEnd : routeState.reachedIndex;
     if (waterProgress < maxWaterReach) {
       waterProgress = Math.min(maxWaterReach, waterProgress + dt * 0.9);
     } else if (waterProgress > maxWaterReach) {
       waterProgress = maxWaterReach;
+    }
+
+    // Complete Level 1 only when the route is open AND water reaches the dry ecosystem
+    if (!levelCompleted && routeState.isOpen && waterProgress >= targetEnd) {
+      completeLevel();
+      return;
     }
 
     riverSpeed = Math.min(340, 160 + rescued * 8 + score * 0.015);
@@ -1126,6 +1135,16 @@
     gameState = "playing";
     startOverlay.classList.add("hidden");
     gameOverOverlay.classList.add("hidden");
+    levelCompleteOverlay.classList.add("hidden");
+  }
+
+  function completeLevel() {
+    levelCompleted = true;
+    gameState = "complete";
+    selectedObstacleId = null;
+    hoveredObstacleId = null;
+    canvas.classList.remove("pointer-active");
+    levelCompleteOverlay.classList.remove("hidden");
   }
 
   function endGame() {
@@ -1186,13 +1205,18 @@
     if (gameState !== "playing") return;
 
     // Smoothly advance animated water along the open river route
-    const maxWaterReach = routeState.isOpen
-      ? WORLD_DATA.riverPath.length - 1
-      : routeState.reachedIndex;
+    const targetEnd = WORLD_DATA.riverPath.length - 1;
+    const maxWaterReach = routeState.isOpen ? targetEnd : routeState.reachedIndex;
     if (waterProgress < maxWaterReach) {
       waterProgress = Math.min(maxWaterReach, waterProgress + dt * 0.9);
     } else if (waterProgress > maxWaterReach) {
       waterProgress = maxWaterReach;
+    }
+
+    // Complete Level 1 only when the route is open AND water reaches the dry ecosystem
+    if (!levelCompleted && routeState.isOpen && waterProgress >= targetEnd) {
+      completeLevel();
+      return;
     }
     const point = getCanvasPoint(e.clientX, e.clientY);
     const hit = findObstacleAtPoint(point.x, point.y);
@@ -1209,6 +1233,7 @@
 
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+  replayLevelBtn.addEventListener("click", startGame);
 
   initEnvironment();
   evaluateRiverRoute();
