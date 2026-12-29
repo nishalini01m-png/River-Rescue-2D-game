@@ -44,6 +44,32 @@
   const RIVER_RIGHT = 700;
   const RIVER_WIDTH = RIVER_RIGHT - RIVER_LEFT;
 
+  // Reusable world data for river source, flowing path, and dry destination
+  const WORLD_DATA = {
+    riverSource: {
+      x: (RIVER_LEFT + RIVER_RIGHT) / 2,
+      y: 68,
+      radius: 26,
+      label: "START",
+    },
+    riverPath: [
+      { x: 470, y: 68 },
+      { x: 415, y: 175 },
+      { x: 525, y: 295 },
+      { x: 485, y: 405 },
+      { x: 645, y: 430 },
+      { x: 815, y: 390 },
+    ],
+    destination: {
+      x: 820,
+      y: 350,
+      w: 176,
+      h: 150,
+      radius: 56,
+      label: "NEEDS WATER",
+    },
+  };
+
   const keys = new Set();
 
   let gameState = "start"; // "start" | "playing" | "gameover"
@@ -562,9 +588,136 @@
     ctx.restore();
   }
 
+  function drawRiverGoalAndPath() {
+    const { riverSource, riverPath, destination } = WORLD_DATA;
+    const pulse = (Math.sin(performance.now() * 0.004) + 1) * 0.5;
+
+    // 1. River path from source toward the dry ecosystem destination
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Outer shoreline border of the path
+    ctx.strokeStyle = "rgba(226, 205, 160, 0.85)";
+    ctx.lineWidth = 42;
+    ctx.beginPath();
+    ctx.moveTo(riverPath[0].x, riverPath[0].y);
+    for (let i = 1; i < riverPath.length; i++) {
+      ctx.lineTo(riverPath[i].x, riverPath[i].y);
+    }
+    ctx.stroke();
+
+    // Inner bright water guide channel
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 28;
+    ctx.beginPath();
+    ctx.moveTo(riverPath[0].x, riverPath[0].y);
+    for (let i = 1; i < riverPath.length; i++) {
+      ctx.lineTo(riverPath[i].x, riverPath[i].y);
+    }
+    ctx.stroke();
+
+    // Animated flow dashes along the path
+    ctx.setLineDash([12, 18]);
+    ctx.lineDashOffset = -scrollOffset * 0.8;
+    ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(riverPath[0].x, riverPath[0].y);
+    for (let i = 1; i < riverPath.length; i++) {
+      ctx.lineTo(riverPath[i].x, riverPath[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. River starting point (source spring)
+    ctx.save();
+    ctx.strokeStyle = `rgba(186, 230, 253, ${0.4 + pulse * 0.45})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(riverSource.x, riverSource.y, riverSource.radius + 6 + pulse * 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.arc(riverSource.x, riverSource.y, riverSource.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath();
+    ctx.arc(riverSource.x, riverSource.y, riverSource.radius * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.arc(riverSource.x - 4, riverSource.y - 4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    drawZoneLabel(riverSource.label, riverSource.x, riverSource.y + riverSource.radius + 18, "rgba(12, 74, 110, 0.9)");
+
+    // 3. Dry ecosystem destination (area that needs water)
+    ctx.save();
+    // Parched basin base
+    ctx.fillStyle = "rgba(161, 98, 7, 0.45)";
+    ctx.beginPath();
+    ctx.roundRect(
+      destination.x - destination.w / 2,
+      destination.y - destination.h / 2,
+      destination.w,
+      destination.h,
+      20
+    );
+    ctx.fill();
+
+    // Pulsing dashed target border
+    ctx.strokeStyle = `rgba(253, 224, 71, ${0.55 + pulse * 0.45})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.roundRect(
+      destination.x - destination.w / 2 + 4,
+      destination.y - destination.h / 2 + 4,
+      destination.w - 8,
+      destination.h - 8,
+      16
+    );
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Simple dry ground cracks
+    ctx.strokeStyle = "rgba(113, 63, 18, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(destination.x - 52, destination.y - 26);
+    ctx.lineTo(destination.x - 24, destination.y - 8);
+    ctx.lineTo(destination.x - 38, destination.y + 22);
+    ctx.moveTo(destination.x + 30, destination.y - 34);
+    ctx.lineTo(destination.x + 18, destination.y + 6);
+    ctx.lineTo(destination.x + 48, destination.y + 28);
+    ctx.stroke();
+
+    // Water droplet icon showing what this area needs
+    const dy = destination.y - 6 - pulse * 3;
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(destination.x, dy - 22);
+    ctx.quadraticCurveTo(destination.x + 18, dy + 2, destination.x, dy + 20);
+    ctx.quadraticCurveTo(destination.x - 18, dy + 2, destination.x, dy - 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    drawZoneLabel(destination.label, destination.x, destination.y + destination.h / 2 - 20, "rgba(146, 64, 14, 0.92)");
+  }
+
   function render() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawSceneLayout();
+    drawRiverGoalAndPath();
     drawHazards();
     drawSurvivors();
     drawBoat();
