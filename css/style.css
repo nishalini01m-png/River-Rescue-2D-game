@@ -27,7 +27,7 @@ body {
 
 .game-wrapper {
   width: 100%;
-  max-width: 840px;
+  max-width: 1000px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -89,7 +89,7 @@ body {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 800 / 540;
+  aspect-ratio: 960 / 540;
 }
 
 .overlay {

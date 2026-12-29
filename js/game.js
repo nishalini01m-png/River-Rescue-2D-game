@@ -12,11 +12,37 @@
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
 
-  const WIDTH = canvas.width;
-  const HEIGHT = canvas.height;
-  const BANK_WIDTH = 92;
-  const RIVER_LEFT = BANK_WIDTH;
-  const RIVER_RIGHT = WIDTH - BANK_WIDTH;
+  const WIDTH = canvas.width;   // 960
+  const HEIGHT = canvas.height; // 540
+
+  // Single-screen scene zones
+  const PLAYABLE = {
+    x: 16,
+    y: 16,
+    w: WIDTH - 32,
+    h: HEIGHT - 32,
+  };
+
+  // Dry ecosystem on the right bank
+  const DRY_ZONE = {
+    x: 700,
+    y: PLAYABLE.y,
+    w: PLAYABLE.x + PLAYABLE.w - 700,
+    h: PLAYABLE.h,
+  };
+
+  // Lush land on the left bank
+  const LAND_ZONE = {
+    x: PLAYABLE.x,
+    y: PLAYABLE.y,
+    w: 224,
+    h: PLAYABLE.h,
+  };
+
+  // River route down the center between land and dry ecosystem
+  const RIVER_LEFT = 240;
+  const RIVER_RIGHT = 700;
+  const RIVER_WIDTH = RIVER_RIGHT - RIVER_LEFT;
 
   const keys = new Set();
 
@@ -32,8 +58,8 @@
   let hitCooldown = 0;
 
   const boat = {
-    x: WIDTH / 2,
-    y: HEIGHT - 100,
+    x: (RIVER_LEFT + RIVER_RIGHT) / 2,
+    y: HEIGHT - 105,
     width: 40,
     height: 64,
     speed: 290,
@@ -43,31 +69,38 @@
   let survivors = [];
   let ripples = [];
   let trees = [];
+  let dryProps = [];
 
   function initEnvironment() {
     ripples = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       ripples.push({
-        x: RIVER_LEFT + 18 + Math.random() * (RIVER_RIGHT - RIVER_LEFT - 36),
+        x: RIVER_LEFT + 18 + Math.random() * (RIVER_WIDTH - 36),
         y: Math.random() * HEIGHT,
         len: 22 + Math.random() * 26,
         alpha: 0.14 + Math.random() * 0.18,
       });
     }
 
+    // Lush land trees (left zone)
     trees = [];
-    for (let y = 0; y <= HEIGHT + 80; y += 78) {
+    for (let y = 36; y <= HEIGHT; y += 74) {
       trees.push({
-        side: "left",
-        x: 24 + Math.random() * 40,
+        x: LAND_ZONE.x + 36 + Math.random() * (LAND_ZONE.w - 86),
         y,
         r: 18 + Math.random() * 10,
       });
-      trees.push({
-        side: "right",
-        x: WIDTH - 24 - Math.random() * 40,
-        y: y + 36,
-        r: 18 + Math.random() * 10,
+    }
+
+    // Dry ecosystem props (right zone: shrubs, rocks, cacti/tufts)
+    dryProps = [];
+    for (let y = 40; y <= HEIGHT; y += 72) {
+      const kind = Math.random() < 0.45 ? "rock" : Math.random() < 0.75 ? "shrub" : "tuft";
+      dryProps.push({
+        kind,
+        x: DRY_ZONE.x + 34 + Math.random() * (DRY_ZONE.w - 68),
+        y,
+        r: 10 + Math.random() * 10,
       });
     }
   }
@@ -82,8 +115,8 @@
     hitCooldown = 0;
     hazards = [];
     survivors = [];
-    boat.x = WIDTH / 2;
-    boat.y = HEIGHT - 100;
+    boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
+    boat.y = HEIGHT - 105;
     updateHud();
   }
 
@@ -99,7 +132,7 @@
       const r = 18 + Math.random() * 14;
       hazards.push({
         type,
-        x: RIVER_LEFT + r + 14 + Math.random() * (RIVER_RIGHT - RIVER_LEFT - (r + 14) * 2),
+        x: RIVER_LEFT + r + 14 + Math.random() * (RIVER_WIDTH - (r + 14) * 2),
         y: -r - 10,
         w: r * 2,
         h: r * 1.6,
@@ -110,7 +143,7 @@
       const h = 22;
       hazards.push({
         type,
-        x: RIVER_LEFT + w / 2 + 12 + Math.random() * (RIVER_RIGHT - RIVER_LEFT - w - 24),
+        x: RIVER_LEFT + w / 2 + 12 + Math.random() * (RIVER_WIDTH - w - 24),
         y: -h - 10,
         w,
         h,
@@ -122,7 +155,7 @@
   function spawnSurvivor() {
     const r = 16;
     survivors.push({
-      x: RIVER_LEFT + r + 18 + Math.random() * (RIVER_RIGHT - RIVER_LEFT - (r + 18) * 2),
+      x: RIVER_LEFT + r + 18 + Math.random() * (RIVER_WIDTH - (r + 18) * 2),
       y: -r - 12,
       r,
       bobPhase: Math.random() * Math.PI * 2,
@@ -141,12 +174,11 @@
   function update(dt) {
     scrollOffset = (scrollOffset + riverSpeed * dt) % 60;
 
-    // Animate water ripples even on start screen for a lively scene
     for (const rp of ripples) {
       rp.y += riverSpeed * 0.9 * dt;
       if (rp.y > HEIGHT + 40) {
         rp.y = -40;
-        rp.x = RIVER_LEFT + 18 + Math.random() * (RIVER_RIGHT - RIVER_LEFT - 36);
+        rp.x = RIVER_LEFT + 18 + Math.random() * (RIVER_WIDTH - 36);
       }
     }
 
@@ -157,9 +189,15 @@
       }
     }
 
+    for (const prop of dryProps) {
+      prop.y += riverSpeed * dt;
+      if (prop.y > HEIGHT + 40) {
+        prop.y = -40;
+      }
+    }
+
     if (gameState !== "playing") return;
 
-    // Gradually increase difficulty
     riverSpeed = Math.min(340, 160 + rescued * 8 + score * 0.015);
     score += dt * 10;
 
@@ -167,7 +205,6 @@
       hitCooldown = Math.max(0, hitCooldown - dt);
     }
 
-    // Player movement
     let dx = 0;
     let dy = 0;
     if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
@@ -184,15 +221,14 @@
     boat.x += dx * boat.speed * dt;
     boat.y += dy * boat.speed * dt;
 
-    const minX = RIVER_LEFT + boat.width / 2 + 8;
-    const maxX = RIVER_RIGHT - boat.width / 2 - 8;
-    const minY = 50;
-    const maxY = HEIGHT - boat.height / 2 - 12;
+    const minX = RIVER_LEFT + boat.width / 2 + 10;
+    const maxX = RIVER_RIGHT - boat.width / 2 - 10;
+    const minY = PLAYABLE.y + boat.height / 2 + 12;
+    const maxY = PLAYABLE.y + PLAYABLE.h - boat.height / 2 - 12;
 
     boat.x = Math.max(minX, Math.min(maxX, boat.x));
     boat.y = Math.max(minY, Math.min(maxY, boat.y));
 
-    // Spawning
     hazardTimer -= dt;
     if (hazardTimer <= 0) {
       spawnHazard();
@@ -212,7 +248,6 @@
       h: boat.height - 10,
     };
 
-    // Update hazards
     for (let i = hazards.length - 1; i >= 0; i--) {
       const h = hazards[i];
       h.y += riverSpeed * dt;
@@ -233,7 +268,6 @@
       }
     }
 
-    // Update survivors
     for (let i = survivors.length - 1; i >= 0; i--) {
       const s = survivors[i];
       s.y += riverSpeed * 0.72 * dt;
@@ -256,16 +290,89 @@
     updateHud();
   }
 
-  function drawBanksAndRiver() {
-    // River water gradient
+  function drawZoneLabel(text, x, y, bgColor) {
+    ctx.save();
+    ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+    const padX = 10;
+    const textW = ctx.measureText(text).width;
+    const boxW = textW + padX * 2;
+    const boxH = 24;
+
+    ctx.fillStyle = bgColor;
+    ctx.beginPath();
+    ctx.roundRect(x - boxW / 2, y - boxH / 2, boxW, boxH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+  }
+
+  function drawSceneLayout() {
+    // Outer frame background
+    ctx.fillStyle = "#0e2938";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Clip everything inside the playable frame
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(PLAYABLE.x, PLAYABLE.y, PLAYABLE.w, PLAYABLE.h, 10);
+    ctx.clip();
+
+    // 1. Land area (left)
+    const landGrad = ctx.createLinearGradient(LAND_ZONE.x, 0, RIVER_LEFT, 0);
+    landGrad.addColorStop(0, "#245940");
+    landGrad.addColorStop(1, "#2f7453");
+    ctx.fillStyle = landGrad;
+    ctx.fillRect(LAND_ZONE.x, 0, LAND_ZONE.w, HEIGHT);
+
+    // Subtle moving grass marks on land
+    ctx.fillStyle = "rgba(22, 58, 41, 0.55)";
+    for (let y = -60 + scrollOffset; y < HEIGHT + 60; y += 60) {
+      ctx.fillRect(LAND_ZONE.x + 18, y, 24, 5);
+      ctx.fillRect(LAND_ZONE.x + 120, y + 28, 18, 5);
+    }
+
+    // 2. Dry ecosystem area (right)
+    const dryGrad = ctx.createLinearGradient(RIVER_RIGHT, 0, WIDTH, 0);
+    dryGrad.addColorStop(0, "#d4b47a");
+    dryGrad.addColorStop(1, "#b89055");
+    ctx.fillStyle = dryGrad;
+    ctx.fillRect(DRY_ZONE.x, 0, DRY_ZONE.w, HEIGHT);
+
+    // Subtle dune/crack lines in dry ecosystem
+    ctx.strokeStyle = "rgba(130, 92, 42, 0.28)";
+    ctx.lineWidth = 2;
+    for (let y = -60 + scrollOffset; y < HEIGHT + 60; y += 60) {
+      ctx.beginPath();
+      ctx.moveTo(DRY_ZONE.x + 20, y + 10);
+      ctx.quadraticCurveTo(DRY_ZONE.x + 110, y - 4, DRY_ZONE.x + 210, y + 16);
+      ctx.stroke();
+    }
+
+    // 3. River route (center playable water channel)
     const waterGrad = ctx.createLinearGradient(RIVER_LEFT, 0, RIVER_RIGHT, 0);
     waterGrad.addColorStop(0, "#125c82");
     waterGrad.addColorStop(0.5, "#1f8ac0");
     waterGrad.addColorStop(1, "#125c82");
     ctx.fillStyle = waterGrad;
-    ctx.fillRect(RIVER_LEFT, 0, RIVER_RIGHT - RIVER_LEFT, HEIGHT);
+    ctx.fillRect(RIVER_LEFT, 0, RIVER_WIDTH, HEIGHT);
 
-    // Current ripples
+    // Center route guide (subtle dashed line for navigation clarity)
+    ctx.save();
+    ctx.setLineDash([14, 18]);
+    ctx.lineDashOffset = -scrollOffset;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo((RIVER_LEFT + RIVER_RIGHT) / 2, 0);
+    ctx.lineTo((RIVER_LEFT + RIVER_RIGHT) / 2, HEIGHT);
+    ctx.stroke();
+    ctx.restore();
+
+    // Water ripples
     ctx.lineWidth = 2;
     for (const rp of ripples) {
       ctx.strokeStyle = `rgba(220, 245, 255, ${rp.alpha})`;
@@ -275,24 +382,13 @@
       ctx.stroke();
     }
 
-    // Left and right grassy riverbanks
-    ctx.fillStyle = "#2d6a4f";
-    ctx.fillRect(0, 0, BANK_WIDTH, HEIGHT);
-    ctx.fillRect(RIVER_RIGHT, 0, BANK_WIDTH, HEIGHT);
-
-    // Shoreline edge
+    // Riverbank shorelines
     ctx.fillStyle = "#c9b37e";
-    ctx.fillRect(RIVER_LEFT - 8, 0, 8, HEIGHT);
-    ctx.fillRect(RIVER_RIGHT, 0, 8, HEIGHT);
+    ctx.fillRect(RIVER_LEFT - 10, 0, 10, HEIGHT);
+    ctx.fillStyle = "#e2cda0";
+    ctx.fillRect(RIVER_RIGHT, 0, 10, HEIGHT);
 
-    // Subtle moving bank markings
-    ctx.fillStyle = "#23543e";
-    for (let y = -60 + scrollOffset; y < HEIGHT + 60; y += 60) {
-      ctx.fillRect(10, y, 18, 6);
-      ctx.fillRect(WIDTH - 28, y + 20, 18, 6);
-    }
-
-    // Trees
+    // Land trees
     for (const tree of trees) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.2)";
       ctx.beginPath();
@@ -309,6 +405,55 @@
       ctx.arc(tree.x - 4, tree.y - 4, tree.r * 0.55, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Dry ecosystem props
+    for (const prop of dryProps) {
+      if (prop.kind === "rock") {
+        ctx.fillStyle = "rgba(70, 48, 24, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(prop.x + 3, prop.y + 4, prop.r, prop.r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#8d7b68";
+        ctx.beginPath();
+        ctx.ellipse(prop.x, prop.y, prop.r, prop.r * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (prop.kind === "shrub") {
+        ctx.fillStyle = "#7f8c3d";
+        ctx.beginPath();
+        ctx.arc(prop.x, prop.y, prop.r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#9aa84f";
+        ctx.beginPath();
+        ctx.arc(prop.x - 3, prop.y - 3, prop.r * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = "#8c6d3f";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(prop.x - 6, prop.y + 5);
+        ctx.lineTo(prop.x - 2, prop.y - 6);
+        ctx.moveTo(prop.x, prop.y + 6);
+        ctx.lineTo(prop.x + 2, prop.y - 8);
+        ctx.moveTo(prop.x + 5, prop.y + 5);
+        ctx.lineTo(prop.x + 9, prop.y - 4);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle zone identification labels
+    drawZoneLabel("LAND", LAND_ZONE.x + LAND_ZONE.w / 2, PLAYABLE.y + 24, "rgba(20, 56, 40, 0.78)");
+    drawZoneLabel("RIVER ROUTE • PLAYABLE SPACE", (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + 24, "rgba(12, 56, 84, 0.78)");
+    drawZoneLabel("DRY ECOSYSTEM", DRY_ZONE.x + DRY_ZONE.w / 2, PLAYABLE.y + 24, "rgba(116, 82, 34, 0.82)");
+
+    ctx.restore();
+
+    // Playable space outer border
+    ctx.strokeStyle = "#4fa3c7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(PLAYABLE.x, PLAYABLE.y, PLAYABLE.w, PLAYABLE.h, 10);
+    ctx.stroke();
   }
 
   function drawHazards() {
@@ -352,21 +497,18 @@
   function drawSurvivors() {
     for (const s of survivors) {
       const bob = Math.sin(s.bobPhase) * 2.5;
-      // Water ring
       ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(s.x, s.y + bob, s.r + 6 + Math.sin(s.bobPhase) * 2, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Life buoy
       ctx.strokeStyle = "#ff6b35";
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.arc(s.x, s.y + bob, s.r - 3, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Person head
       ctx.fillStyle = "#ffd166";
       ctx.beginPath();
       ctx.arc(s.x, s.y + bob, 7, 0, Math.PI * 2);
@@ -412,7 +554,7 @@
     ctx.closePath();
     ctx.fill();
 
-    // Cabin / rescue cross
+    // Rescue cross
     ctx.fillStyle = "#e63946";
     ctx.fillRect(-3, -6, 6, 18);
     ctx.fillRect(-9, 0, 18, 6);
@@ -422,7 +564,7 @@
 
   function render() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
-    drawBanksAndRiver();
+    drawSceneLayout();
     drawHazards();
     drawSurvivors();
     drawBoat();
