@@ -115,6 +115,67 @@
   let hitCooldown = 0;
   let selectedObstacleId = null;
   let hoveredObstacleId = null;
+  let routeState = {
+    isOpen: false,
+    blockedBy: [],
+    reachedIndex: 0,
+    openSegments: 0,
+    totalSegments: WORLD_DATA.riverPath.length - 1,
+  };
+
+  function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function obstacleBlocksSegment(obs, p1, p2) {
+    if (!obs.blocked) return false;
+    const clearance = obs.type === "boulder" ? obs.radius + 6 : Math.max(obs.w, obs.h) * 0.42;
+    return pointToSegmentDistance(obs.x, obs.y, p1.x, p1.y, p2.x, p2.y) <= clearance;
+  }
+
+  function evaluateRiverRoute() {
+    const path = WORLD_DATA.riverPath;
+    const blockedBy = [];
+    let firstBlockedSegment = -1;
+
+    for (let i = 0; i < path.length - 1; i++) {
+      const p1 = path[i];
+      const p2 = path[i + 1];
+      let segmentBlocked = false;
+
+      for (const obs of WORLD_DATA.pathObstacles) {
+        if (obstacleBlocksSegment(obs, p1, p2)) {
+          segmentBlocked = true;
+          if (!blockedBy.includes(obs.id)) {
+            blockedBy.push(obs.id);
+          }
+        }
+      }
+
+      if (segmentBlocked && firstBlockedSegment === -1) {
+        firstBlockedSegment = i;
+      }
+    }
+
+    const totalSegments = path.length - 1;
+    const isOpen = blockedBy.length === 0;
+    const reachedIndex = isOpen ? path.length - 1 : firstBlockedSegment;
+
+    routeState = {
+      isOpen,
+      blockedBy,
+      reachedIndex,
+      openSegments: isOpen ? totalSegments : firstBlockedSegment,
+      totalSegments,
+    };
+
+    return routeState;
+  }
 
   const boat = {
     x: (RIVER_LEFT + RIVER_RIGHT) / 2,
@@ -180,6 +241,7 @@
     for (const obs of WORLD_DATA.pathObstacles) {
       obs.blocked = true;
     }
+    evaluateRiverRoute();
     boat.x = (RIVER_LEFT + RIVER_RIGHT) / 2;
     boat.y = HEIGHT - 105;
     updateHud();
@@ -632,11 +694,13 @@
     const pulse = (Math.sin(performance.now() * 0.004) + 1) * 0.5;
 
     // 1. River path from source toward the dry ecosystem destination
+    const stopIdx = Math.max(0, Math.min(routeState.reachedIndex, riverPath.length - 1));
+
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
-    // Outer shoreline border of the path
+    // Outer shoreline border of the entire path
     ctx.strokeStyle = "rgba(226, 205, 160, 0.85)";
     ctx.lineWidth = 42;
     ctx.beginPath();
@@ -646,27 +710,56 @@
     }
     ctx.stroke();
 
-    // Inner bright water guide channel
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
-    ctx.lineWidth = 28;
-    ctx.beginPath();
-    ctx.moveTo(riverPath[0].x, riverPath[0].y);
-    for (let i = 1; i < riverPath.length; i++) {
-      ctx.lineTo(riverPath[i].x, riverPath[i].y);
-    }
-    ctx.stroke();
+    // Blocked (dry) remaining portion of the path
+    if (!routeState.isOpen && stopIdx < riverPath.length - 1) {
+      ctx.strokeStyle = "rgba(180, 130, 70, 0.65)";
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(riverPath[stopIdx].x, riverPath[stopIdx].y);
+      for (let i = stopIdx + 1; i < riverPath.length; i++) {
+        ctx.lineTo(riverPath[i].x, riverPath[i].y);
+      }
+      ctx.stroke();
 
-    // Animated flow dashes along the path
-    ctx.setLineDash([12, 18]);
-    ctx.lineDashOffset = -scrollOffset * 0.8;
-    ctx.strokeStyle = "rgba(224, 242, 254, 0.85)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(riverPath[0].x, riverPath[0].y);
-    for (let i = 1; i < riverPath.length; i++) {
-      ctx.lineTo(riverPath[i].x, riverPath[i].y);
+      ctx.setLineDash([8, 12]);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(riverPath[stopIdx].x, riverPath[stopIdx].y);
+      for (let i = stopIdx + 1; i < riverPath.length; i++) {
+        ctx.lineTo(riverPath[i].x, riverPath[i].y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
-    ctx.stroke();
+
+    // Open (flowing water) portion of the path
+    const flowEnd = routeState.isOpen ? riverPath.length - 1 : stopIdx;
+    if (flowEnd > 0) {
+      ctx.strokeStyle = routeState.isOpen
+        ? "rgba(14, 165, 233, 0.88)"
+        : "rgba(56, 189, 248, 0.62)";
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(riverPath[0].x, riverPath[0].y);
+      for (let i = 1; i <= flowEnd; i++) {
+        ctx.lineTo(riverPath[i].x, riverPath[i].y);
+      }
+      ctx.stroke();
+
+      // Animated flow dashes along the open portion
+      ctx.setLineDash([12, 18]);
+      ctx.lineDashOffset = -scrollOffset * (routeState.isOpen ? 1.2 : 0.8);
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.92)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(riverPath[0].x, riverPath[0].y);
+      for (let i = 1; i <= flowEnd; i++) {
+        ctx.lineTo(riverPath[i].x, riverPath[i].y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
 
     // 2. River starting point (source spring)
@@ -697,8 +790,10 @@
 
     // 3. Dry ecosystem destination (area that needs water)
     ctx.save();
-    // Parched basin base
-    ctx.fillStyle = "rgba(161, 98, 7, 0.45)";
+    // Basin base shifts from parched brown to hydrated blue-green when connected
+    ctx.fillStyle = routeState.isOpen
+      ? "rgba(14, 165, 233, 0.48)"
+      : "rgba(161, 98, 7, 0.45)";
     ctx.beginPath();
     ctx.roundRect(
       destination.x - destination.w / 2,
@@ -709,10 +804,12 @@
     );
     ctx.fill();
 
-    // Pulsing dashed target border
-    ctx.strokeStyle = `rgba(253, 224, 71, ${0.55 + pulse * 0.45})`;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 6]);
+    // Solid glowing border when connected, pulsing dashed border when blocked
+    ctx.strokeStyle = routeState.isOpen
+      ? `rgba(125, 211, 252, ${0.75 + pulse * 0.25})`
+      : `rgba(253, 224, 71, ${0.55 + pulse * 0.45})`;
+    ctx.lineWidth = routeState.isOpen ? 4 : 3;
+    ctx.setLineDash(routeState.isOpen ? [] : [8, 6]);
     ctx.beginPath();
     ctx.roundRect(
       destination.x - destination.w / 2 + 4,
@@ -724,17 +821,19 @@
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Simple dry ground cracks
-    ctx.strokeStyle = "rgba(113, 63, 18, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(destination.x - 52, destination.y - 26);
-    ctx.lineTo(destination.x - 24, destination.y - 8);
-    ctx.lineTo(destination.x - 38, destination.y + 22);
-    ctx.moveTo(destination.x + 30, destination.y - 34);
-    ctx.lineTo(destination.x + 18, destination.y + 6);
-    ctx.lineTo(destination.x + 48, destination.y + 28);
-    ctx.stroke();
+    // Simple dry ground cracks (only while blocked)
+    if (!routeState.isOpen) {
+      ctx.strokeStyle = "rgba(113, 63, 18, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(destination.x - 52, destination.y - 26);
+      ctx.lineTo(destination.x - 24, destination.y - 8);
+      ctx.lineTo(destination.x - 38, destination.y + 22);
+      ctx.moveTo(destination.x + 30, destination.y - 34);
+      ctx.lineTo(destination.x + 18, destination.y + 6);
+      ctx.lineTo(destination.x + 48, destination.y + 28);
+      ctx.stroke();
+    }
 
     // Water droplet icon showing what this area needs
     const dy = destination.y - 6 - pulse * 3;
@@ -750,7 +849,23 @@
     ctx.stroke();
     ctx.restore();
 
-    drawZoneLabel(destination.label, destination.x, destination.y + destination.h / 2 - 20, "rgba(146, 64, 14, 0.92)");
+    drawZoneLabel(
+      routeState.isOpen ? "WATER FLOWING" : destination.label,
+      destination.x,
+      destination.y + destination.h / 2 - 20,
+      routeState.isOpen ? "rgba(2, 132, 199, 0.94)" : "rgba(146, 64, 14, 0.92)"
+    );
+
+    // Clear route status indicator at bottom-center of the river
+    const clearedCount = WORLD_DATA.pathObstacles.filter((o) => !o.blocked).length;
+    const totalCount = WORLD_DATA.pathObstacles.length;
+    const statusText = routeState.isOpen
+      ? "ROUTE CONNECTED"
+      : `ROUTE BLOCKED • ${clearedCount}/${totalCount} CLEARED`;
+    const statusBg = routeState.isOpen
+      ? "rgba(5, 150, 105, 0.92)"
+      : "rgba(180, 83, 9, 0.92)";
+    drawZoneLabel(statusText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + PLAYABLE.h - 24, statusBg);
   }
 
   function getCanvasPoint(clientX, clientY) {
@@ -954,6 +1069,7 @@
     selectedObstacleId = null;
     hoveredObstacleId = null;
     canvas.classList.remove("pointer-active");
+    evaluateRiverRoute();
     render();
   }
 
@@ -1009,6 +1125,7 @@
   restartBtn.addEventListener("click", startGame);
 
   initEnvironment();
+  evaluateRiverRoute();
   render();
   requestAnimationFrame(loop);
 })();
