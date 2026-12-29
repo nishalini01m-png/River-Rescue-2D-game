@@ -10,8 +10,11 @@
   const startOverlay = document.getElementById("startOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const completeTitleEl = document.getElementById("completeTitle");
+  const completeMessageEl = document.getElementById("completeMessage");
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const replayLevelBtn = document.getElementById("replayLevelBtn");
 
   const WIDTH = canvas.width;   // 960
@@ -46,53 +49,51 @@
   const RIVER_RIGHT = 700;
   const RIVER_WIDTH = RIVER_RIGHT - RIVER_LEFT;
 
-  // Level 1: Guided Starter Stage
-  const WORLD_DATA = {
-    levelName: "LEVEL 1 • STARTER",
-    riverSource: {
-      x: 340,
-      y: 86,
-      radius: 26,
-      label: "START",
+  // Playable Levels Data
+  const LEVELS = [
+    {
+      levelName: "LEVEL 1 • STARTER",
+      riverSource: { x: 340, y: 86, radius: 26, label: "START" },
+      riverPath: [
+        { x: 340, y: 86 },
+        { x: 430, y: 195 },
+        { x: 540, y: 295 },
+        { x: 650, y: 345 },
+        { x: 810, y: 345 },
+      ],
+      destination: { x: 820, y: 345, w: 176, h: 150, radius: 56, label: "NEEDS WATER" },
+      pathObstacles: [
+        { id: "boulder-1", type: "boulder", x: 430, y: 195, radius: 28, label: "BLOCK 1", blocked: true },
+        { id: "log-1", type: "log", x: 595, y: 320, w: 78, h: 22, angle: 0.35, label: "BLOCK 2", blocked: true },
+      ],
+      switches: [],
     },
-    riverPath: [
-      { x: 340, y: 86 },
-      { x: 430, y: 195 },
-      { x: 540, y: 295 },
-      { x: 650, y: 345 },
-      { x: 810, y: 345 },
-    ],
-    destination: {
-      x: 820,
-      y: 345,
-      w: 176,
-      h: 150,
-      radius: 56,
-      label: "NEEDS WATER",
+    {
+      levelName: "LEVEL 2 • FLOODGATES",
+      riverSource: { x: 310, y: 82, radius: 26, label: "START" },
+      riverPath: [
+        { x: 310, y: 82 },
+        { x: 520, y: 120 },
+        { x: 615, y: 230 },
+        { x: 410, y: 315 },
+        { x: 540, y: 420 },
+        { x: 810, y: 380 },
+      ],
+      destination: { x: 820, y: 375, w: 176, h: 150, radius: 56, label: "NEEDS WATER" },
+      pathObstacles: [
+        { id: "l2-boulder-1", type: "boulder", x: 415, y: 101, radius: 25, label: "BLOCK 1", blocked: true },
+        { id: "l2-log-1", type: "log", x: 512, y: 272, w: 76, h: 22, angle: -0.38, label: "DAM", blocked: true },
+        { id: "l2-boulder-2", type: "boulder", x: 675, y: 400, radius: 25, label: "BLOCK 2", blocked: true },
+      ],
+      switches: [
+        { id: "sw-1", x: 568, y: 175, gateX: 568, gateY: 175, label: "GATE 1", active: false },
+        { id: "sw-2", x: 475, y: 368, gateX: 475, gateY: 368, label: "GATE 2", active: false },
+      ],
     },
-    pathObstacles: [
-      {
-        id: "boulder-1",
-        type: "boulder",
-        x: 430,
-        y: 195,
-        radius: 28,
-        label: "BLOCK 1",
-        blocked: true,
-      },
-      {
-        id: "log-1",
-        type: "log",
-        x: 595,
-        y: 320,
-        w: 78,
-        h: 22,
-        angle: 0.35,
-        label: "BLOCK 2",
-        blocked: true,
-      },
-    ],
-  };
+  ];
+
+  let currentLevelIndex = 0;
+  let WORLD_DATA = LEVELS[currentLevelIndex];
 
   const keys = new Set();
 
@@ -148,6 +149,15 @@
           segmentBlocked = true;
           if (!blockedBy.includes(obs.id)) {
             blockedBy.push(obs.id);
+          }
+        }
+      }
+
+      for (const sw of WORLD_DATA.switches || []) {
+        if (!sw.active && pointToSegmentDistance(sw.gateX, sw.gateY, p1.x, p1.y, p2.x, p2.y) <= 22) {
+          segmentBlocked = true;
+          if (!blockedBy.includes(sw.id)) {
+            blockedBy.push(sw.id);
           }
         }
       }
@@ -235,6 +245,9 @@
     hoveredObstacleId = null;
     for (const obs of WORLD_DATA.pathObstacles) {
       obs.blocked = true;
+    }
+    for (const sw of WORLD_DATA.switches || []) {
+      sw.active = false;
     }
     evaluateRiverRoute();
     waterProgress = 0;
@@ -884,15 +897,69 @@
 
     let guideText = "Water reached the dry ecosystem!";
     if (!routeState.isOpen) {
+      const closedSwitches = (WORLD_DATA.switches || []).filter((s) => !s.active).length;
       if (selectedObstacleId) {
         guideText = "Tap again (or Space) to remove obstacle";
-      } else if (clearedCount === 0) {
-        guideText = "Tap BLOCK 1 to select it";
+      } else if (WORLD_DATA.levelName.includes("LEVEL 1")) {
+        guideText = clearedCount === 0
+          ? "Tap BLOCK 1 to select it"
+          : "Tap BLOCK 2 to clear the final blockage";
+      } else if (closedSwitches > 0 && clearedCount === totalCount) {
+        guideText = "Tap the closed floodgate switches to open them";
       } else {
-        guideText = "Tap BLOCK 2 to clear the final blockage";
+        guideText = "Clear obstacles & tap switches to open floodgates";
       }
     }
     drawZoneLabel(guideText, (RIVER_LEFT + RIVER_RIGHT) / 2, PLAYABLE.y + 54, "rgba(15, 23, 42, 0.8)");
+  }
+
+  function findSwitchAtPoint(px, py) {
+    for (const sw of WORLD_DATA.switches || []) {
+      if (Math.hypot(px - sw.x, py - sw.y) <= 26) {
+        return sw;
+      }
+    }
+    return null;
+  }
+
+  function drawSwitches() {
+    for (const sw of WORLD_DATA.switches || []) {
+      ctx.save();
+      ctx.translate(sw.x, sw.y);
+
+      // Gate base circle
+      ctx.fillStyle = sw.active ? "#059669" : "#b91c1c";
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = sw.active ? "#a7f3d0" : "#fecaca";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Simple gate bar icon (vertical = open, horizontal = closed)
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      if (sw.active) {
+        ctx.moveTo(0, -8);
+        ctx.lineTo(0, 8);
+      } else {
+        ctx.moveTo(-9, 0);
+        ctx.lineTo(9, 0);
+      }
+      ctx.stroke();
+
+      ctx.restore();
+      drawZoneLabel(
+        sw.active ? `${sw.label}: OPEN` : `${sw.label}: CLOSED`,
+        sw.x,
+        sw.y + 30,
+        sw.active ? "rgba(5, 150, 105, 0.9)" : "rgba(153, 27, 27, 0.92)"
+      );
+    }
   }
 
   function getPointOnRiverPath(progress) {
@@ -1114,6 +1181,7 @@
     drawSceneLayout();
     drawRiverGoalAndPath();
     drawWaterFlowAnimation();
+    drawSwitches();
     drawPathObstacles();
     drawHazards();
     drawSurvivors();
@@ -1144,7 +1212,21 @@
     selectedObstacleId = null;
     hoveredObstacleId = null;
     canvas.classList.remove("pointer-active");
+    const hasNext = currentLevelIndex < LEVELS.length - 1;
+    completeTitleEl.textContent = hasNext ? `Level ${currentLevelIndex + 1} Complete!` : "All Levels Complete!";
+    completeMessageEl.textContent = hasNext
+      ? "Water successfully reached the dry ecosystem through an open river route."
+      : "You restored every river route and opened all floodgates!";
+    nextLevelBtn.style.display = hasNext ? "inline-block" : "none";
     levelCompleteOverlay.classList.remove("hidden");
+  }
+
+  function loadNextLevel() {
+    if (currentLevelIndex < LEVELS.length - 1) {
+      currentLevelIndex += 1;
+      WORLD_DATA = LEVELS[currentLevelIndex];
+      startGame();
+    }
   }
 
   function endGame() {
@@ -1191,6 +1273,12 @@
       return;
     }
     const point = getCanvasPoint(e.clientX, e.clientY);
+    const sw = findSwitchAtPoint(point.x, point.y);
+    if (sw) {
+      hoveredObstacleId = null;
+      canvas.classList.add("pointer-active");
+      return;
+    }
     const hit = findObstacleAtPoint(point.x, point.y);
     hoveredObstacleId = hit ? hit.id : null;
     canvas.classList.toggle("pointer-active", Boolean(hit));
@@ -1219,6 +1307,14 @@
       return;
     }
     const point = getCanvasPoint(e.clientX, e.clientY);
+    const sw = findSwitchAtPoint(point.x, point.y);
+    if (sw) {
+      sw.active = !sw.active;
+      selectedObstacleId = null;
+      evaluateRiverRoute();
+      render();
+      return;
+    }
     const hit = findObstacleAtPoint(point.x, point.y);
     if (!hit) {
       selectedObstacleId = null;
@@ -1233,6 +1329,7 @@
 
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+  nextLevelBtn.addEventListener("click", loadNextLevel);
   replayLevelBtn.addEventListener("click", startGame);
 
   initEnvironment();

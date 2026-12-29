@@ -48,9 +48,12 @@
 
       <div id="levelCompleteOverlay" class="overlay hidden">
         <div class="overlay-card">
-          <h2>Level 1 Complete!</h2>
-          <p>Water successfully reached the dry ecosystem through an open river route.</p>
-          <button id="replayLevelBtn" type="button" class="btn">Play Again</button>
+          <h2 id="completeTitle">Level 1 Complete!</h2>
+          <p id="completeMessage">Water successfully reached the dry ecosystem through an open river route.</p>
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button id="nextLevelBtn" type="button" class="btn">Next Level</button>
+            <button id="replayLevelBtn" type="button" class="btn">Play Again</button>
+          </div>
         </div>
       </div>
     </main>
