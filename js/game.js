@@ -11,6 +11,8 @@
   const livesEl = document.getElementById("lives");
   const finalScoreEl = document.getElementById("finalScore");
   const finalRescuedEl = document.getElementById("finalRescued");
+  const gameOverTitleEl = document.getElementById("gameOverTitle");
+  const gameOverMessageEl = document.getElementById("gameOverMessage");
   const startOverlay = document.getElementById("startOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
@@ -1305,12 +1307,35 @@
     }
   }
 
-  function endGame() {
+  function endGame(reason) {
     gameState = "gameover";
-    finalScoreEl.textContent = Math.floor(score);
-    finalRescuedEl.textContent = rescued;
+    selectedObstacleId = null;
+    hoveredObstacleId = null;
+    canvas.classList.remove("pointer-active");
+    if (gameOverTitleEl) {
+      gameOverTitleEl.textContent = reason ? "Level Failed" : "Mission Over";
+    }
+    if (gameOverMessageEl) {
+      gameOverMessageEl.textContent =
+        reason || `Score: ${Math.floor(score)} | Rescued: ${rescued}`;
+    } else {
+      if (finalScoreEl) finalScoreEl.textContent = Math.floor(score);
+      if (finalRescuedEl) finalRescuedEl.textContent = rescued;
+    }
     updateHud();
     gameOverOverlay.classList.remove("hidden");
+  }
+
+  function checkOutOfResources() {
+    if (remainingResource === null || routeState.isOpen) return false;
+    const blockedObstacles = WORLD_DATA.pathObstacles.filter((o) => o.blocked);
+    if (blockedObstacles.length === 0) return false;
+    const minCost = Math.min(...blockedObstacles.map((o) => o.cost || 1));
+    if (remainingResource < minCost) {
+      endGame("Out of Energy! You cannot clear the remaining obstacles to complete the river route.");
+      return true;
+    }
+    return false;
   }
 
   function removeSelectedObstacle() {
@@ -1337,6 +1362,7 @@
     canvas.classList.remove("pointer-active");
     evaluateRiverRoute();
     render();
+    checkOutOfResources();
   }
 
   window.addEventListener("keydown", (e) => {
